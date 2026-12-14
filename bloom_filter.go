@@ -12,7 +12,8 @@ import (
 
 type BloomFilter struct {
 	k     int // number of hash functions
-	index []bool
+	m     int // number of bits in the filter
+	index bitset
 }
 
 func NewBloomFilter(numHashes, indexSize int) (*BloomFilter, error) {
@@ -21,7 +22,8 @@ func NewBloomFilter(numHashes, indexSize int) (*BloomFilter, error) {
 	}
 	return &BloomFilter{
 		k:     numHashes,
-		index: make([]bool, indexSize),
+		m:     indexSize,
+		index: newBitset(indexSize),
 	}, nil
 }
 
@@ -42,34 +44,31 @@ func NewBloomFilterWithData(numHashes, indexSize int, data io.Reader) (*BloomFil
 
 func (bf *BloomFilter) hash(data []byte) iter.Seq[int] {
 	return func(yield func(int) bool) {
-		h := md5.New()
-		var seed [8]byte
-		var digest [md5.Size]byte
+		d := md5.Sum(data)
+		const half = md5.Size / 2
+		h1 := binary.BigEndian.Uint64(d[:half])
+		h2 := binary.BigEndian.Uint64(d[half:])
 
-		for i := range bf.k {
-			binary.LittleEndian.PutUint64(seed[:], uint64(i))
+		i, s := h1%uint64(bf.m), h2%uint64(bf.m)
 
-			h.Write(seed[:])
-			h.Write(data)
-			digest := h.Sum(digest[:0])
-
-			s := int(binary.BigEndian.Uint64(digest[:8]) % uint64(len(bf.index)))
-			if !yield(s) {
+		for range bf.k {
+			if !yield(int(i)) {
 				return
 			}
+			i = (i + s) % uint64(bf.m)
 		}
 	}
 }
 
 func (bf *BloomFilter) Add(data []byte) {
 	for h := range bf.hash(data) {
-		bf.index[h] = true
+		bf.index.Set(h)
 	}
 }
 
 func (bf *BloomFilter) MaybeContains(data []byte) bool {
 	for h := range bf.hash(data) {
-		if !bf.index[h] {
+		if !bf.index.Contains(h) {
 			return false
 		}
 	}
@@ -77,5 +76,5 @@ func (bf *BloomFilter) MaybeContains(data []byte) bool {
 }
 
 func (bf *BloomFilter) Reset() {
-	bf.index = make([]bool, len(bf.index))
+	bf.index.Clear()
 }
