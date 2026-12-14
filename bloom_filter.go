@@ -44,12 +44,13 @@ func NewBloomFilterWithData(numHashes, indexSize int, data io.Reader) (*BloomFil
 
 func (bf *BloomFilter) hash(data []byte) iter.Seq[int] {
 	return func(yield func(int) bool) {
-		d := md5.Sum(data)
 		const half = md5.Size / 2
+
+		d := md5.Sum(data)
 		h1 := binary.BigEndian.Uint64(d[:half])
 		h2 := binary.BigEndian.Uint64(d[half:])
 
-		i, s := h1%uint64(bf.m), h2%uint64(bf.m)
+		i, s := h1%uint64(bf.m), h2%uint64(bf.m)|1
 
 		for range bf.k {
 			if !yield(int(i)) {

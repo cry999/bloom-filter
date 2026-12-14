@@ -6,10 +6,10 @@ root_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$root_dir" || exit 1
 
 M=(
-  "100"
   "1000"
   "10000"
   "100000"
+  "1000000"
 )
 # n / m のパーセント表示
 R=(
@@ -97,10 +97,12 @@ exp3() {
     n="$((m * r / 100))"
 
     local seed_max
-    if [[ "$m" -eq 100 ]]; then
-      seed_max=180
-    elif [[ "$m" -eq 1000 ]]; then
+    if [[ "$m" -eq "${M[0]}" ]]; then
+      # seed_max=180
       seed_max=20
+    elif [[ "$m" -eq "${M[1]}" ]]; then
+      # seed_max=20
+      seed_max=10
     else
       seed_max=$SEED_MAX
     fi

@@ -14,8 +14,24 @@ fig, ax = plt.subplot_mosaic([["exp1", "exp2"], ["exp3", "exp4"]])
 fig.set_size_inches(14, 10)
 
 
+def file_not_found(ax: axes.Axes, exp: int, path: Path) -> None:
+    ax.text(
+        0.5,
+        0.5,
+        f"run: ./scripts/experiment.sh {exp} > {path}",
+        ha="center",
+        va="center",
+        wrap=True,
+    )
+    ax.set_title(f"exp {exp}")
+    ax.set_axis_off()
+
+
 def plot_exp1(ax: axes.Axes) -> None:
-    filename = "output/analyze-1.csv"
+    filename = Path("output/analyze-1.csv")
+    if not filename.exists():
+        file_not_found(ax, 1, filename)
+        return
 
     x: list[int] = []
     y: list[float] = []
@@ -23,7 +39,7 @@ def plot_exp1(ax: axes.Axes) -> None:
     t: list[float] = []
     m = 0
     r = 0.00
-    with open(filename) as f:
+    with filename.open() as f:
         for l in csv.reader(f):
             m = int(l[1])
             r = int(l[2]) / int(l[1])
@@ -45,13 +61,16 @@ def plot_exp1(ax: axes.Axes) -> None:
 
 
 def plot_exp2(ax: axes.Axes) -> None:
-    filename = "output/analyze-2.csv"
+    filename = Path("output/analyze-2.csv")
+    if not filename.exists():
+        file_not_found(ax, 2, filename)
+        return
 
     x: dict[int, list[int]] = {}
     y: dict[int, list[float]] = {}
     e: dict[int, list[float]] = {}
     m = 0
-    with open(filename) as f:
+    with filename.open() as f:
         for l in csv.reader(f):
             m = int(l[1])
             r = int(l[2]) * 100 // int(l[1])
@@ -77,13 +96,16 @@ def plot_exp2(ax: axes.Axes) -> None:
 
 # 実験 3
 def plot_exp3(ax: axes.Axes) -> None:
-    filename = "output/analyze-3.csv"
+    filename = Path("output/analyze-3.csv")
+    if not filename.exists():
+        file_not_found(ax, 3, filename)
+        return
 
     x: list[int] = []
     y: list[float] = []
     e: list[float] = []
     t: float = 0.0
-    with open(filename) as f:
+    with filename.open() as f:
         for l in csv.reader(f):
             x.append(int(l[1]))
             y.append(float(l[4]))
@@ -114,16 +136,7 @@ def plot_exp3(ax: axes.Axes) -> None:
 def plot_exp4(ax: axes.Axes) -> None:
     filename = Path("output/result-4.txt")
     if not filename.exists():
-        ax.text(
-            0.5,
-            0.5,
-            "run: ./scripts/experiment.sh 4 > output/result-4.txt",
-            ha="center",
-            va="center",
-            wrap=True,
-        )
-        ax.set_title("exp 4")
-        ax.set_axis_off()
+        file_not_found(ax, 4, filename)
         return
 
     pattern = re.compile(
@@ -156,9 +169,7 @@ def plot_exp4(ax: axes.Axes) -> None:
     }
     for operation in operations:
         rows = sorted(
-            (r, k, values)
-            for (r, k, op), values in samples.items()
-            if op == operation
+            (r, k, values) for (r, k, op), values in samples.items() if op == operation
         )
         x = [r for r, _, _ in rows]
         y = [statistics.mean(values) for _, _, values in rows]
@@ -172,7 +183,6 @@ def plot_exp4(ax: axes.Axes) -> None:
 
     conditions = sorted({(r, k) for r, k, _ in samples})
     ax.set_xscale("log")
-    ax.set_yscale("log")
     ax.set_xticks(
         [r for r, _ in conditions],
         [f"{r:g}\n(k={k})" for r, k in conditions],
