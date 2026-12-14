@@ -2,6 +2,9 @@
 
 set -euo pipefail
 
+root_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$root_dir" || exit 1
+
 M=(
   "100"
   "1000"
@@ -39,7 +42,7 @@ K_OPT=(
 )
 Q="1_000_000"
 
-SEED=($(seq 1 10))
+SEED_MAX=10
 
 or_one() {
   local n="$1"
@@ -54,11 +57,12 @@ or_one() {
 # r, m を固定して、k を変化させる。
 # k の最適値を探る。
 exp1() {
-  m="100000"
-  r="10"
-  n="$((m * r / 100))"
+  local m="100000"
+  local r="10"
+  local n="$((m * r / 100))"
   for k in "${K[@]}"; do
-    for seed in "${SEED[@]}"; do
+    local seed
+    for ((seed=1; seed <= SEED_MAX; seed++)); do
       go run ./cmd/exp -k="$k" -m="$m" -n="$n" -q="$Q" -seed="$seed"
     done
   done
@@ -68,13 +72,14 @@ exp1() {
 # m を固定して、r と k を r に対する最適な k の近辺で変化させる。
 # (r, k) の最適値を探る。
 exp2() {
-  m="100000"
+  local m="100000"
   for i in "${!R[@]}"; do
-    r="${R[i]}"
-    n="$((m * r / 100))"
-    k_opt="${K_OPT[i]}"
+    local r="${R[i]}"
+    local n="$((m * r / 100))"
+    local k_opt="${K_OPT[i]}"
     for k in $(seq $(or_one $((k_opt - 2))) $((k_opt + 2))); do
-      for seed in "${SEED[@]}"; do
+      local seed
+      for ((seed=1; seed <= SEED_MAX; seed++)); do
         go run ./cmd/exp -k="$k" -m="$m" -n="$n" -q="$Q" -seed="$seed"
       done
     done
@@ -85,14 +90,24 @@ exp2() {
 # r を固定して、m を変化させる。
 # r に依存していて 、m に依存しないことを確認する。
 exp3() {
-  r="10"
+  local r="10"
+  local k_opt="${K_OPT[1]}"
+
   for m in "${M[@]}"; do
     n="$((m * r / 100))"
-    k_opt="${K_OPT[1]}"
-    for k in $(seq $(or_one $((k_opt - 2))) $((k_opt + 2))); do
-      for seed in "${SEED[@]}"; do
-        go run ./cmd/exp -k="$k" -m="$m" -n="$n" -q="$Q" -seed="$seed"
-      done
+
+    local seed_max
+    if [[ "$m" -eq 100 ]]; then
+      seed_max=180
+    elif [[ "$m" -eq 1000 ]]; then
+      seed_max=20
+    else
+      seed_max=$SEED_MAX
+    fi
+
+    local seed
+    for ((seed=1; seed <= seed_max; seed++)); do
+      go run ./cmd/exp -k="$k_opt" -m="$m" -n="$n" -q="$Q" -seed="$seed"
     done
   done
 }
@@ -101,6 +116,6 @@ case "${1:-}" in
   1) exp1 ;;
   2) exp2 ;;
   3) exp3 ;;
-  4) go test -bench BenchmarkBloomFilterOptimalParameters -benchmem -count=5 ;;
+  4) go test -run '^$' -bench BenchmarkBloomFilterOptimalParameters -benchmem -count=5 ;;
   *) echo "Usage: $0 {1|2|3|4}" ;;
 esac
