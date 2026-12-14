@@ -82,7 +82,7 @@ func (bf *BloomFilter) Reset() {
 }
 
 func main() {
-	datafile := flag.String("datafile", "", "Comma-separated list of strings to build the bloom filter index")
+	datafile := flag.String("datafile", "", "List of strings to build the bloom filter index")
 	numHashes := flag.Int("k", 3, "Number of hash functions to use")
 	indexSize := flag.Int("m", 256, "Size of the bloom filter index")
 
