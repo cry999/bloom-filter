@@ -104,12 +104,9 @@ func main() {
 
 	if *withHeader {
 		headers := []string{
-			"k",
-			"m",
-			"n",
-			"seed",
-			"total_failures",
+			"k", "m", "n", "seed",
 			"total_queries",
+			"total_failures",
 			"observed_false_positive_rate",
 			"theoretical_false_positive_rate",
 		}
