@@ -1,4 +1,5 @@
-package main
+// Package bloomfilter implements a simple Bloom filter data structure in Go.
+package bloomfilter
 
 import (
 	"bufio"
@@ -10,7 +11,7 @@ import (
 )
 
 type BloomFilter struct {
-	k     int
+	k     int // number of hash functions
 	index []bool
 }
 

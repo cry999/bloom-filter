@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"io"
 	"os"
+
+	bloomfilter "github.com/cry999/bloom-filter"
 )
 
 func main() {
@@ -34,7 +36,7 @@ func main() {
 		datasrc = f
 	}
 
-	bf, err := NewBloomFilterWithData(*numHashes, *indexSize, datasrc)
+	bf, err := bloomfilter.NewBloomFilterWithData(*numHashes, *indexSize, datasrc)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
