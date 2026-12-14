@@ -78,5 +78,3 @@ $RECYCLE.BIN/
 
 # Go workspace file
 go.work
-
-exp-n=*.txt

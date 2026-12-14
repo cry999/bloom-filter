@@ -3,6 +3,7 @@ package main
 import (
 	"flag"
 	"fmt"
+	"iter"
 	"log"
 	"log/slog"
 	"math"
@@ -64,14 +65,7 @@ func main() {
 	inputSrc := rand.NewSource(*seed)
 	testSrc := rand.NewSource(*seed + 1)
 
-	f, err := initialData(*n, inputSrc)
-	if err != nil {
-		logger.Error("failed to initialize", slog.String("error", err.Error()))
-		os.Exit(1)
-	}
-	defer f.Close()
-
-	bf, err := bloomfilter.NewBloomFilterWithData(*k, *m, f)
+	bf, err := bloomfilter.NewBloomFilter(*k, *m)
 	if err != nil {
 		logger.Error(
 			"failed to create bloom filter",
@@ -79,10 +73,13 @@ func main() {
 		)
 		os.Exit(1)
 	}
+	for data := range initialData(*n, inputSrc) {
+		bf.Add([]byte(data))
+	}
 
 	var total, failure int
 	for range *queries {
-		s, err := randomString(testSrc, defaultStringLength)
+		s, err := randBytes(testSrc, defaultStringLength)
 		if err != nil {
 			logger.Error(
 				"failed to generate random string",
@@ -90,7 +87,7 @@ func main() {
 			)
 			os.Exit(1)
 		}
-		if bf.MaybeContains([]byte("I-" + s)) {
+		if bf.MaybeContains(append([]byte("I-"), s...)) {
 			failure++
 		}
 		total++
@@ -122,51 +119,34 @@ func main() {
 		*k, *m, *n, *seed,
 		total,
 		failure,
-		float64(failure)/float64(total),
-		theoretical,
+		float64(failure)/float64(total)*100,
+		theoretical*100,
 	)
 }
 
 const charset = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
 
-func randomString(src rand.Source, length int) (string, error) {
+func randBytes(src rand.Source, length int) ([]byte, error) {
 	b := make([]byte, length)
 	r := rand.New(src)
 
 	for i := range b {
 		b[i] = charset[r.Intn(len(charset))]
 	}
-	return string(b), nil
+	return b, nil
 }
 
-func initialData(n int, src rand.Source) (*os.File, error) {
-	filename := fmt.Sprintf("exp-n=%d.txt", n)
-	if _, err := os.Stat(filename); os.IsNotExist(err) {
-		uniq := make(map[string]struct{})
-		f, err := os.Create(filename)
-		if err != nil {
-			return nil, fmt.Errorf("failed to create initial data file: %w", err)
-		}
-		for len(uniq) < n {
-			s, err := randomString(src, defaultStringLength)
+func initialData(n int, src rand.Source) iter.Seq[[]byte] {
+	return func(yield func([]byte) bool) {
+		for range n {
+			b, err := randBytes(src, defaultStringLength)
 			if err != nil {
-				return nil, fmt.Errorf("failed to generate random string: %w", err)
+				return
 			}
-			if _, ok := uniq[s]; ok {
-				continue
+
+			if !yield(b) {
+				return
 			}
-			uniq[s] = struct{}{}
-			f.WriteString("T-" + s + "\n")
 		}
-		if _, err := f.Seek(0, 0); err != nil {
-			return nil, fmt.Errorf("failed to seek initial data file: %w", err)
-		}
-		return f, nil
-	} else {
-		f, err := os.Open(filename)
-		if err != nil {
-			return nil, fmt.Errorf("failed to open initial data file: %w", err)
-		}
-		return f, nil
 	}
 }
